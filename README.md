@@ -44,6 +44,9 @@ docker compose exec api php bin/sync import --file enrolments_200000.csv --dry-r
 docker compose exec db psql -U sync -d sync -c "TRUNCATE TABLE enrolments, courses, users RESTART IDENTITY CASCADE;"
 
 ```
+
+Check if all tables are empty
+
 ```bash
 docker compose exec db psql -U sync -d sync -c "SELECT 'users' AS tbl, count(*) FROM users UNION ALL SELECT 'courses', count(*) FROM courses UNION ALL SELECT 'enrolments', count(*) FROM enrolments;"
 ```
