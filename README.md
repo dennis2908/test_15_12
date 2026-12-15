@@ -10,6 +10,7 @@ docker compose up --build
 
 - **Web UI (Vite + React + TypeScript):** http://localhost:5173
 - **HTTP API (PHP 8.4):** http://localhost:8080
+- **Viewing your PostgreSQL data in a web browser:** http://localhost:8081/ 
 - **PostgreSQL 16:** `localhost:5432` (`DB_USER=sync`, `DB_PASSWORD=sync`, `DB_NAME=sync`)
 
 ## CLI Usage
@@ -53,12 +54,6 @@ docker compose exec db psql -U sync -d sync -c "SELECT 'users' AS tbl, count(*) 
 ```
 ```bash
 docker compose exec db psql -U sync -d sync -c "SELECT relname AS table_name, n_live_tup AS approx_rows FROM pg_stat_user_tables WHERE schemaname = 'public' ORDER BY relname;"
-```
-
-## Viewing your PostgreSQL data in a web browser 
-
-```bash
-http://localhost:8081/
 ```
 
 ## MCP Server (stdio)
