@@ -95,7 +95,7 @@ SQL
             filePath: $destPath,
             dryRun: true,
             collectDetailed: true,
-            maxDetailedRows: 5000
+            maxDetailedRows: 50000
         );
 
         $token = $tokenService->issueToken($destPath);
@@ -138,7 +138,7 @@ SQL
             filePath: $filePath,
             dryRun: false,
             collectDetailed: true,
-            maxDetailedRows: 5000
+            maxDetailedRows: 50000
         );
 
         @unlink($filePath);

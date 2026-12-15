@@ -20,7 +20,8 @@ services:
       dockerfile: docker/php/Dockerfile
     working_dir: /app
     volumes:
-      - ./:/app
+      - .:/app
+      - ./docker/php/custom.ini:/usr/local/etc/php/conf.d/custom.ini:ro
     environment:
       DB_HOST: db
       DB_PORT: 5432
@@ -34,7 +35,7 @@ services:
       db:
         condition: service_healthy
     command: ["sh", "-c", "php bin/sync create-schema && php -d memory_limit=128M -S 0.0.0.0:8080 public/index.php"]
-
+     
   web:
     image: node:22
     working_dir: /app/web
