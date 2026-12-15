@@ -40,13 +40,13 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-sync}
       DB_NAME: ${DB_NAME:-sync}
       APP_SECRET: ${APP_SECRET:-local-dev-secret-change-me}
+      PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-1G}
     ports:
       - "8080:8080"
     depends_on:
       db:
         condition: service_healthy
-    command: ["sh", "-c", "php bin/sync create-schema && php -d memory_limit=512M -S 0.0.0.0:8080 public/index.php"]
-     
+    command: ["sh", "-c", "php bin/sync create-schema && php -d memory_limit=1G -S 0.0.0.0:8080 public/index.php"]     
   web:
     image: node:22
     working_dir: /app/web

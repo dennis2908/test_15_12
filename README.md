@@ -36,7 +36,7 @@ docker compose exec api ./vendor/bin/phpunit tests
 ## Upload a file containing 200,000 rows using cmd
 
 ```bash
-docker compose exec api php bin/sync import --file enrolments_200000.csv --dry-run --format=json > preview_all.json                                                  
+docker compose exec api php bin/sync import --file CSV/enrolments_200000.csv --dry-run --format=json > preview_all.json                                                  
 ```
 Note: view it by opening the preview in preview_all.json
 
@@ -74,3 +74,8 @@ Exposes `preview_import` (issues a file-bound HMAC `preview_token`) and `apply_i
 | `DB_USER` | `sync` | Database user |
 | `DB_PASSWORD` | `sync` | Database password |
 | `APP_SECRET` | `local-dev-secret-change-me` | HMAC secret signing preview tokens |
+
+
+## CSV Example
+
+located in the CSV folder
