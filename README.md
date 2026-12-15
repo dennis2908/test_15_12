@@ -29,7 +29,7 @@ docker compose exec api php bin/sync import --file sample/enrolments_sample.csv 
 
 ```bash
 docker compose exec api composer install
-docker compose exec api ./vendor/bin/phpunit tests
+docker compose exec api ./vendor/bin/phpunit tests                                                  
 ```
 
 ## MCP Server (stdio)
