@@ -37,6 +37,7 @@ docker compose exec api ./vendor/bin/phpunit tests
 ```bash
 docker compose exec api php bin/sync import --file enrolments_200000.csv --dry-run --format=json > preview_all.json                                                  
 ```
+Note: view it by opening the preview in preview_all.json
 
 ## Empty All Enrolment Sync Tables using cmd
 
