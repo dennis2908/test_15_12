@@ -1,6 +1,6 @@
 # Architectural & Domain Decisions
 
-1. **Two-Pass Streaming Architecture (`memory_limit=128M`)**:
+1. **Two-Pass Streaming Architecture (`memory_limit=512M`)**:
    - Intra-file role conflicts (`role_conflict_in_file`) and duplicate ordering (`duplicate_in_file` / `stale_source`) require global awareness across the file before writing.
    - Pass 1 streams the CSV via `SplFileObject` and records only a compact `[firstLine, role, bestTimestamp, hasConflict]` tuple per `(email, course_code)` key (~120 bytes per unique pair, ~24 MB for 200k unique pairs).
    - Pass 2 streams the file in 1,000-row chunks, queries existing DB records in batches, classifies rows, and performs batched upserts.

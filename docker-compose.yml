@@ -34,7 +34,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: ["sh", "-c", "php bin/sync create-schema && php -d memory_limit=128M -S 0.0.0.0:8080 public/index.php"]
+    command: ["sh", "-c", "php bin/sync create-schema && php -d memory_limit=512M -S 0.0.0.0:8080 public/index.php"]
      
   web:
     image: node:22
