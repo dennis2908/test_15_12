@@ -42,8 +42,11 @@ docker compose exec api php bin/sync import --file sample/enrolments_sample.csv 
 
 ```bash
 docker compose exec api composer install
+```
+```bash
 docker compose exec api ./vendor/bin/phpunit tests                                                  
 ```
+
 
 ## Upload a file containing 200,000 rows using cmd
 
