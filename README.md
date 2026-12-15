@@ -45,7 +45,7 @@ docker compose exec db psql -U sync -d sync -c "TRUNCATE TABLE enrolments, cours
 
 ```
 
-Check if all tables are empty
+Check if all tables are empty :
 
 ```bash
 docker compose exec db psql -U sync -d sync -c "SELECT 'users' AS tbl, count(*) FROM users UNION ALL SELECT 'courses', count(*) FROM courses UNION ALL SELECT 'enrolments', count(*) FROM enrolments;"
