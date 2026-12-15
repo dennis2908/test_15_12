@@ -1,0 +1,150 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/bootstrap.php';
+
+use EnrolmentSync\Config\DatabaseConfig;
+use EnrolmentSync\Database\ConnectionFactory;
+use EnrolmentSync\Database\SchemaManager;
+use EnrolmentSync\Domain\RowClassification;
+use EnrolmentSync\Import\CsvStreamReader;
+use EnrolmentSync\Import\ImportEngine;
+use EnrolmentSync\Import\ImportLogger;
+use EnrolmentSync\Import\Normalizer;
+use EnrolmentSync\Import\RowValidator;
+
+/**
+ * @param array<int, string> $argv
+ */
+function runCli(array $argv): int
+{
+    $args = array_slice($argv, 1);
+    $command = $args[0] ?? null;
+
+    if ($command === null || $command === '--help' || $command === '-h') {
+        fwrite(STDOUT, "Usage:\n  php bin/sync create-schema\n  php bin/sync import --file <csv> [--dry-run] [--format=json|text]\n");
+        return $command === null ? 1 : 0;
+    }
+
+    $config = DatabaseConfig::fromEnvironment();
+
+    try {
+        $pdo = ConnectionFactory::create($config);
+    } catch (Throwable $e) {
+        fwrite(STDERR, sprintf("Database connection error: %s\n", $e->getMessage()));
+        return 1;
+    }
+
+    if ($command === 'create-schema') {
+        try {
+            (new SchemaManager($pdo))->createSchema();
+            fwrite(STDOUT, "Database schema created successfully.\n");
+            return 0;
+        } catch (Throwable $e) {
+            fwrite(STDERR, sprintf("Schema creation failed: %s\n", $e->getMessage()));
+            return 1;
+        }
+    }
+
+    if ($command !== 'import') {
+        fwrite(STDERR, sprintf("Unknown command: %s\n", $command));
+        return 1;
+    }
+
+    $file = null;
+    $dryRun = false;
+    $format = 'text';
+
+    for ($i = 1, $len = count($args); $i < $len; $i++) {
+        $arg = $args[$i];
+        if ($arg === '--dry-run') {
+            $dryRun = true;
+        } elseif ($arg === '--file') {
+            if (!isset($args[$i + 1]) || str_starts_with($args[$i + 1], '--')) {
+                fwrite(STDERR, "Option --file requires a path argument.\n");
+                return 1;
+            }
+            $file = $args[++$i];
+        } elseif (str_starts_with($arg, '--file=')) {
+            $file = substr($arg, strlen('--file='));
+        } elseif ($arg === '--format') {
+            if (!isset($args[$i + 1])) {
+                fwrite(STDERR, "Option --format requires json or text.\n");
+                return 1;
+            }
+            $format = $args[++$i];
+        } elseif (str_starts_with($arg, '--format=')) {
+            $format = substr($arg, strlen('--format='));
+        } else {
+            fwrite(STDERR, sprintf("Unknown option: %s\n", $arg));
+            return 1;
+        }
+    }
+
+    if ($file === null || $file === '') {
+        fwrite(STDERR, "Missing required --file <csv> option.\n");
+        return 1;
+    }
+
+    if (!in_array($format, ['json', 'text'], true)) {
+        fwrite(STDERR, sprintf("Invalid format '%s'. Expected 'json' or 'text'.\n", $format));
+        return 1;
+    }
+
+    $logger = new ImportLogger(dirname(__DIR__) . '/import.log');
+    $engine = new ImportEngine(
+        $pdo,
+        new CsvStreamReader(),
+        new RowValidator(new Normalizer('Pacific/Auckland')),
+        $logger
+    );
+
+    try {
+        if ($format === 'json') {
+            fwrite(STDOUT, '{"rows":[');
+            $first = true;
+            $engine->run(
+                filePath: $file,
+                dryRun: $dryRun,
+                collectDetailed: false,
+                onRow: static function (RowClassification $row) use (&$first): void {
+                    $encoded = json_encode($row->toCliJsonRow(), JSON_THROW_ON_ERROR);
+                    fwrite(STDOUT, ($first ? '' : ',') . $encoded);
+                    $first = false;
+                }
+            );
+            fwrite(STDOUT, "]}\n");
+            return 0;
+        }
+
+        $result = $engine->run(
+            filePath: $file,
+            dryRun: $dryRun,
+            collectDetailed: true,
+            maxDetailedRows: 100
+        );
+
+        $modeLabel = $dryRun ? 'DRY RUN' : 'APPLIED';
+        fwrite(STDOUT, sprintf("[%s] Processed %d rows:\n", $modeLabel, $result->totalRows));
+        foreach ($result->counts as $action => $count) {
+            fwrite(STDOUT, sprintf("  %-10s %d\n", $action . ':', $count));
+        }
+        if (!$dryRun && $result->deletedStaleEnrolments > 0) {
+            fwrite(STDOUT, sprintf("  %-10s %d\n", 'deleted:', $result->deletedStaleEnrolments));
+        }
+        if ($result->rejectRows !== []) {
+            fwrite(STDOUT, "\nIssues / Rejects (showing up to 100):\n");
+            foreach ($result->rejectRows as $rej) {
+                fwrite(STDOUT, sprintf("  Line %s [%s/%s]: %s\n", $rej['line'], $rej['action'], $rej['reason'], $rej['detail']));
+            }
+        }
+        return 0;
+    } catch (Throwable $e) {
+        fwrite(STDERR, sprintf("Import failed: %s\n", $e->getMessage()));
+        return 1;
+    }
+}
+
+exit(runCli($argv));

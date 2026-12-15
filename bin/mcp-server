@@ -1,0 +1,156 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/bootstrap.php';
+
+use EnrolmentSync\Config\DatabaseConfig;
+use EnrolmentSync\Database\ConnectionFactory;
+use EnrolmentSync\Import\CsvStreamReader;
+use EnrolmentSync\Import\ImportEngine;
+use EnrolmentSync\Import\ImportLogger;
+use EnrolmentSync\Import\Normalizer;
+use EnrolmentSync\Import\PreviewTokenService;
+use EnrolmentSync\Import\RowValidator;
+
+$config = DatabaseConfig::fromEnvironment();
+$pdo = ConnectionFactory::create($config);
+$tokenService = new PreviewTokenService($config->appSecret);
+$engine = new ImportEngine(
+    $pdo,
+    new CsvStreamReader(),
+    new RowValidator(new Normalizer('Pacific/Auckland')),
+    new ImportLogger(dirname(__DIR__) . '/import.log')
+);
+
+$stdin = fopen('php://stdin', 'rb');
+if ($stdin === false) {
+    exit(1);
+}
+
+while (($line = fgets($stdin)) !== false) {
+    $line = trim($line);
+    if ($line === '') {
+        continue;
+    }
+
+    $req = json_decode($line, true);
+    if (!is_array($req)) {
+        continue;
+    }
+
+    $id = $req['id'] ?? null;
+    $method = (string) ($req['method'] ?? '');
+    $params = is_array($req['params'] ?? null) ? $req['params'] : [];
+
+    if ($id === null) {
+        continue;
+    }
+
+    $sendResult = static function (mixed $result) use ($id): void {
+        fwrite(STDOUT, json_encode([
+            'jsonrpc' => '2.0',
+            'id' => $id,
+            'result' => $result,
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL);
+    };
+
+    $sendError = static function (int $code, string $message) use ($id): void {
+        fwrite(STDOUT, json_encode([
+            'jsonrpc' => '2.0',
+            'id' => $id,
+            'error' => ['code' => $code, 'message' => $message],
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL);
+    };
+
+    try {
+        if ($method === 'initialize') {
+            $sendResult([
+                'protocolVersion' => '2024-11-05',
+                'capabilities' => ['tools' => (object) []],
+                'serverInfo' => ['name' => 'enrolment-sync-mcp', 'version' => '1.0.0'],
+            ]);
+        } elseif ($method === 'tools/list') {
+            $sendResult([
+                'tools' => [
+                    [
+                        'name' => 'preview_import',
+                        'description' => 'Dry-run an SIS enrolment CSV file and issue a signed preview_token required by apply_import.',
+                        'inputSchema' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'file_path' => ['type' => 'string', 'description' => 'Path to the CSV file to preview'],
+                            ],
+                            'required' => ['file_path'],
+                        ],
+                    ],
+                    [
+                        'name' => 'apply_import',
+                        'description' => 'Apply a previously previewed SIS enrolment CSV file to PostgreSQL. Requires the preview_token returned by preview_import for the exact same file.',
+                        'inputSchema' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'file_path' => ['type' => 'string', 'description' => 'Path to the CSV file to import'],
+                                'preview_token' => ['type' => 'string', 'description' => 'HMAC token issued by preview_import for this file'],
+                            ],
+                            'required' => ['file_path', 'preview_token'],
+                        ],
+                    ],
+                ],
+            ]);
+        } elseif ($method === 'tools/call') {
+            $toolName = (string) ($params['name'] ?? '');
+            $args = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
+
+            if ($toolName === 'preview_import') {
+                $filePath = (string) ($args['file_path'] ?? '');
+                if ($filePath === '') {
+                    throw new RuntimeException('file_path is required.');
+                }
+                $result = $engine->run($filePath, dryRun: true, collectDetailed: true, maxDetailedRows: 200);
+                $token = $tokenService->issueToken($filePath);
+                $payload = [
+                    'preview_token' => $token,
+                    'total_rows' => $result->totalRows,
+                    'counts' => $result->counts,
+                    'rows' => $result->previewRows,
+                    'truncated' => $result->truncatedPreview,
+                ];
+                $sendResult([
+                    'content' => [['type' => 'text', 'text' => json_encode($payload, JSON_PRETTY_PRINT)]],
+                    'structuredContent' => $payload,
+                ]);
+            } elseif ($toolName === 'apply_import') {
+                $filePath = (string) ($args['file_path'] ?? '');
+                $token = (string) ($args['preview_token'] ?? '');
+                if ($filePath === '' || $token === '') {
+                    throw new RuntimeException('Both file_path and preview_token are required.');
+                }
+                if (!$tokenService->verifyToken($token, $filePath)) {
+                    throw new RuntimeException('Refused: preview_token is missing, expired, or does not match file_path. Call preview_import first.');
+                }
+                $result = $engine->run($filePath, dryRun: false, collectDetailed: false);
+                $payload = [
+                    'status' => 'applied',
+                    'total_rows' => $result->totalRows,
+                    'counts' => $result->counts,
+                    'deleted_stale_enrolments' => $result->deletedStaleEnrolments,
+                ];
+                $sendResult([
+                    'content' => [['type' => 'text', 'text' => json_encode($payload, JSON_PRETTY_PRINT)]],
+                    'structuredContent' => $payload,
+                ]);
+            } else {
+                $sendError(-32601, sprintf('Unknown tool: %s', $toolName));
+            }
+        } else {
+            $sendError(-32601, sprintf('Method not found: %s', $method));
+        }
+    } catch (Throwable $e) {
+        $sendResult([
+            'isError' => true,
+            'content' => [['type' => 'text', 'text' => $e->getMessage()]],
+        ]);
+    }
+}

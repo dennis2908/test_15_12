@@ -1,0 +1,10 @@
+/vendor/
+/web/node_modules/
+/web/dist/
+/.env
+/import.log
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

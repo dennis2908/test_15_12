@@ -1,0 +1,52 @@
+# Enrolment Sync
+
+A PHP 8.4 + PostgreSQL 16 + React/TypeScript tool for synchronizing Student Information System (SIS) CSV exports into PostgreSQL via CLI, HTTP API, Web UI, and an optional stdio MCP server.
+
+## Quick Start (Docker Compose)
+
+```bash
+docker compose up --build
+```
+
+- **Web UI (Vite + React + TypeScript):** http://localhost:5173
+- **HTTP API (PHP 8.4):** http://localhost:8080
+- **PostgreSQL 16:** `localhost:5432` (`DB_USER=sync`, `DB_PASSWORD=sync`, `DB_NAME=sync`)
+
+## CLI Usage
+
+```bash
+# Initialize / migrate PostgreSQL schema
+docker compose exec api php bin/sync create-schema
+
+# Dry-run with JSON diff output
+docker compose exec api php bin/sync import --file sample/enrolments_sample.csv --dry-run --format=json
+
+# Apply import with human-readable summary
+docker compose exec api php bin/sync import --file sample/enrolments_sample.csv --format=text
+```
+
+## Running Tests
+
+```bash
+docker compose exec api composer install
+docker compose exec api ./vendor/bin/phpunit tests
+```
+
+## MCP Server (stdio)
+
+```bash
+docker compose exec -T api php bin/mcp-server
+```
+
+Exposes `preview_import` (issues a file-bound HMAC `preview_token`) and `apply_import` (refuses execution unless given the valid token for that exact file).
+
+## Configuration
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `DB_HOST` | `127.0.0.1` (`db` in Compose) | PostgreSQL host |
+| `DB_PORT` | `5432` | PostgreSQL port |
+| `DB_NAME` | `sync` | Database name |
+| `DB_USER` | `sync` | Database user |
+| `DB_PASSWORD` | `sync` | Database password |
+| `APP_SECRET` | `local-dev-secret-change-me` | HMAC secret signing preview tokens |
