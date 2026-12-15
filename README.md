@@ -5,7 +5,19 @@ A PHP 8.4 + PostgreSQL 16 + React/TypeScript tool for synchronizing Student Info
 ## Quick Start (Docker Compose)
 
 ```bash
-docker compose up --build
+docker compose up --build -d
+```
+
+```bash
+docker compose exec api composer install --no-interaction --prefer-dist
+```
+
+```bash
+docker compose exec api composer dump-autoload -o
+```
+
+```bash
+docker compose up -d --force-recreate api
 ```
 
 - **Web UI (Vite + React + TypeScript):** http://localhost:5173
