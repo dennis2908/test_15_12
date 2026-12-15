@@ -44,7 +44,7 @@ final class ImportEngine
         string $filePath,
         bool $dryRun = true,
         bool $collectDetailed = false,
-        int $maxDetailedRows = 50000,
+        int $maxDetailedRows = 5000,
         ?callable $onRow = null,
     ): ImportResult {
         $result = new ImportResult();

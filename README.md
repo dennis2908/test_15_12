@@ -55,6 +55,11 @@ docker compose exec db psql -U sync -d sync -c "SELECT 'users' AS tbl, count(*) 
 docker compose exec db psql -U sync -d sync -c "SELECT relname AS table_name, n_live_tup AS approx_rows FROM pg_stat_user_tables WHERE schemaname = 'public' ORDER BY relname;"
 ```
 
+## Viewing your PostgreSQL data in a web browser 
+
+```bash
+http://localhost:8081/
+```
 
 ## MCP Server (stdio)
 
